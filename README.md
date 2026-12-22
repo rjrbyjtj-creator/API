@@ -2,17 +2,17 @@
 
 سرویس مستقل Node.js + Express + TypeScript برای روشن‌کردن Worker مدل UI-TARS روی Kaggle GPU و ارائه API سازگار با OpenAI.
 
-> این مخزن مستقل است و به کد یا مخازن پلتفرم اصلی دست نمی‌زند.
+> این مخزن مستقل است و به کد یا مخازن پلتفرم اصلی دست نمی‌زند. Notebook آزمایشی اصلی شما نیز دست‌نخورده می‌ماند.
 
 ## نکته مهم درباره اولین درخواست
-وقتی Worker خاموش باشد، اولین درخواست به `/v1/chat/completions` اجرای Notebook در Kaggle را آغاز می‌کند و پاسخ `503 MODEL_STARTING` همراه `Retry-After: 20` می‌دهد. بعد از آماده‌شدن Worker، درخواست را دوباره ارسال کنید. این نسخه درخواست اول را در حافظه نگه نمی‌دارد.
+وقتی Worker خاموش باشد، اولین درخواست به `/v1/chat/completions` اجرای Kernel جداگانه Kaggle با شناسه `yjtjrjrb/ui-tars-auto-worker` را آغاز می‌کند و پاسخ `503 MODEL_STARTING` همراه `Retry-After: 20` می‌دهد. بعد از آماده‌شدن Worker، درخواست را دوباره ارسال کنید. این نسخه درخواست اول را در حافظه نگه نمی‌دارد.
 
-این معماری ۲۴/۷ تضمین‌شده نیست؛ Kaggle سهمیه GPU و محدودیت اجرای Notebook دارد. اجرای تمیز Notebook هر بار llama.cpp را build و مدل را دانلود می‌کند.
+این معماری ۲۴/۷ تضمین‌شده نیست؛ Kaggle سهمیه GPU و محدودیت اجرای Kernel دارد. اجرای تمیز Worker هر بار llama.cpp را build و مدل را دانلود می‌کند.
 
 ## فایل‌ها
 - `src/server.ts`: API، احراز هویت، شروع Kaggle، callbackها و proxy
 - `kaggle/worker.py`: اسکریپت GPU برای llama-server و Cloudflare Tunnel
-- `kaggle/kernel-metadata.json`: تنظیمات Kernel فعلی Kaggle
+- `kaggle/kernel-metadata.json`: تنظیمات Kernel جداگانه و جدید
 - `Dockerfile`: Node.js + Kaggle CLI
 - `render.yaml`: تنظیمات Blueprint در Render
 
@@ -22,7 +22,7 @@ Runtime را Docker انتخاب کنید و Environment Variables زیر را �
 | Key | مقدار |
 |---|---|
 | `KAGGLE_API_TOKEN` | توکن API از Kaggle Settings → API |
-| `KAGGLE_KERNEL_ID` | `yjtjrjrb/notebook115fe72e9b` |
+| `KAGGLE_KERNEL_ID` | `yjtjrjrb/ui-tars-auto-worker` |
 | `WORKER_SHARED_SECRET` | رشته تصادفی قوی |
 | `API_KEY` | کلید API که سرویس فراخواننده استفاده می‌کند |
 | `KAGGLE_RUN_TIMEOUT_SECONDS` | `42000` |
@@ -30,9 +30,11 @@ Runtime را Docker انتخاب کنید و Environment Variables زیر را �
 Render متغیر `PORT` را خودش تنظیم می‌کند.
 
 ## تنظیمات Kaggle
-در Notebook با شناسه `yjtjrjrb/notebook115fe72e9b` از Add-ons → Secrets این دو مورد را اضافه کنید:
+در یک Kernel جدید با شناسه `yjtjrjrb/ui-tars-auto-worker` از Add-ons → Secrets این دو مورد را اضافه کنید:
 - `RENDER_CALLBACK_URL`: آدرس عمومی سرویس Render، بدون اسلش انتهایی
 - `WORKER_SHARED_SECRET`: دقیقاً همان مقدار Render
+
+Kernel جدید در اولین درخواست به‌صورت خودکار ساخته و اجرا می‌شود؛ Notebook قبلی `notebook115fe72e9b` را تغییر ندهید.
 
 ## Endpoints
 - `GET /health`
