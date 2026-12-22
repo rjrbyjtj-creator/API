@@ -11,7 +11,7 @@ services:
       - key: KAGGLE_API_TOKEN
         sync: false
       - key: KAGGLE_KERNEL_ID
-        value: yjtjrjrb/notebook115fe72e9b
+        value: yjtjrjrb/ui-tars-auto-worker
       - key: WORKER_SHARED_SECRET
         sync: false
       - key: API_KEY
