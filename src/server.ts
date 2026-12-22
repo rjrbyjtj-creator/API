@@ -17,7 +17,9 @@ const KAGGLE_DIR = process.env.KAGGLE_DIR || path.resolve(process.cwd(), "kaggle
 const KAGGLE_BIN = process.env.KAGGLE_BIN || "/opt/kaggle/bin/kaggle";
 const STALE_MS = Number(process.env.WORKER_STALE_AFTER_MS || 150000);
 const UPSTREAM_TIMEOUT_MS = Number(process.env.UPSTREAM_TIMEOUT_MS || 180000);
-const STARTUP_WAIT_MS = Number(process.env.STARTUP_WAIT_MS || 50 * 60 * 1000);
+// Render terminates long-running HTTP responses at its proxy timeout. Never hold a
+// chat request open while Kaggle downloads/builds the model; return a retryable 503.
+const STARTUP_WAIT_MS = Math.min(Number(process.env.STARTUP_WAIT_MS || 75_000), 85_000);
 const RUN_TIMEOUT = String(process.env.KAGGLE_RUN_TIMEOUT_SECONDS || 42000);
 
 type State = {
@@ -175,12 +177,18 @@ function launch(): { started: boolean; reason: string } {
     stdio: ["ignore", "pipe", "pipe"]
   });
   worker.child = child;
+  let kaggleOutput = "";
+  const rememberKaggleOutput = (chunk: Buffer, stream: "stdout" | "stderr") => {
+    const line = chunk.toString();
+    kaggleOutput = (kaggleOutput + `\\n[${stream}] ${line}`).slice(-6000);
+    (stream === "stderr" ? console.error : console.log)(`[kaggle:${stream}]`, line.trimEnd());
+  };
   console.log("[launcher] submitted Kaggle kernel:", KAGGLE_KERNEL_ID);
-  child.stdout?.on("data", (chunk: Buffer) => console.log("[kaggle]", chunk.toString().trimEnd()));
-  child.stderr?.on("data", (chunk: Buffer) => console.error("[kaggle]", chunk.toString().trimEnd()));
+  child.stdout?.on("data", (chunk: Buffer) => rememberKaggleOutput(chunk, "stdout"));
+  child.stderr?.on("data", (chunk: Buffer) => rememberKaggleOutput(chunk, "stderr"));
   child.on("error", (error) => {
     worker.status = "error";
-    worker.lastError = error.message;
+    worker.lastError = `${error.message}${kaggleOutput ? `\\n${kaggleOutput}` : ""}`.slice(-7000);
     worker.child = null;
     if (worker.launchDir) fs.rmSync(worker.launchDir, { recursive: true, force: true });
     worker.launchDir = null;
@@ -194,7 +202,7 @@ function launch(): { started: boolean; reason: string } {
     worker.launchDir = null;
     if (code !== 0 && worker.status !== "ready") {
       worker.status = "error";
-      worker.lastError = `kaggle kernels push exited with code ${code}`;
+      worker.lastError = `kaggle kernels push exited with code ${code}${kaggleOutput ? `\\n${kaggleOutput}` : ""}`.slice(-7000);
       wakeWaiters();
     }
   });
@@ -285,8 +293,8 @@ async function proxy(req: Request, res: Response): Promise<void> {
       res.setHeader("Retry-After", "30");
       res.status(503).json({
         error: {
-          message: "Kaggle worker did not become ready before the startup wait expired.",
-          code: "MODEL_START_TIMEOUT",
+          message: "Kaggle worker is still starting. Retry this request shortly; the model is started automatically.",
+          code: "MODEL_STARTING",
           workerStatus: worker.status,
           detail: worker.lastError
         }
