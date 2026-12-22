@@ -180,7 +180,7 @@ function launch(): { started: boolean; reason: string } {
   let kaggleOutput = "";
   const rememberKaggleOutput = (chunk: Buffer, stream: "stdout" | "stderr") => {
     const line = chunk.toString();
-    kaggleOutput = (kaggleOutput + `\\n[${stream}] ${line}`).slice(-6000);
+    kaggleOutput = (kaggleOutput + `\n[${stream}] ${line}`).slice(-6000);
     (stream === "stderr" ? console.error : console.log)(`[kaggle:${stream}]`, line.trimEnd());
   };
   console.log("[launcher] submitted Kaggle kernel:", KAGGLE_KERNEL_ID);
@@ -188,7 +188,7 @@ function launch(): { started: boolean; reason: string } {
   child.stderr?.on("data", (chunk: Buffer) => rememberKaggleOutput(chunk, "stderr"));
   child.on("error", (error) => {
     worker.status = "error";
-    worker.lastError = `${error.message}${kaggleOutput ? `\\n${kaggleOutput}` : ""}`.slice(-7000);
+    worker.lastError = `${error.message}${kaggleOutput ? `\n${kaggleOutput}` : ""}`.slice(-7000);
     worker.child = null;
     if (worker.launchDir) fs.rmSync(worker.launchDir, { recursive: true, force: true });
     worker.launchDir = null;
@@ -202,7 +202,7 @@ function launch(): { started: boolean; reason: string } {
     worker.launchDir = null;
     if (code !== 0 && worker.status !== "ready") {
       worker.status = "error";
-      worker.lastError = `kaggle kernels push exited with code ${code}${kaggleOutput ? `\\n${kaggleOutput}` : ""}`.slice(-7000);
+      worker.lastError = `kaggle kernels push exited with code ${code}${kaggleOutput ? `\n${kaggleOutput}` : ""}`.slice(-7000);
       wakeWaiters();
     }
   });
