@@ -152,6 +152,13 @@ function launch(): { started: boolean; reason: string } {
     return { started: false, reason: "worker_bootstrap_failed" };
   }
 
+  if (!launchDir) {
+    worker.status = "error";
+    worker.lastError = "Could not prepare temporary Kaggle worker directory";
+    wakeWaiters();
+    return { started: false, reason: "worker_bootstrap_failed" };
+  }
+
   worker.status = "starting";
   worker.url = null;
   worker.startedAt = Date.now();
