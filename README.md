@@ -29,12 +29,14 @@ Runtime را Docker انتخاب کنید و Environment Variables زیر را �
 
 Render متغیر `PORT` را خودش تنظیم می‌کند.
 
-## تنظیمات Kaggle
-در یک Kernel جدید با شناسه `yjtjrjrb/ui-tars-auto-worker` از Add-ons → Secrets این دو مورد را اضافه کنید:
+## ساخت Kernel جدید در Kaggle (قبل از اولین درخواست)
+برای اینکه بتوانید Secrets را روی Kernel تنظیم کنید، یک Notebook جدید در Kaggle بسازید و عنوان آن را دقیقاً `ui-tars-auto-worker` بگذارید. آدرس آن باید به شکل `https://www.kaggle.com/code/yjtjrjrb/ui-tars-auto-worker` باشد. Notebook آزمایشی قدیمی `notebook115fe72e9b` را تغییر ندهید.
+
+در Kernel جدید از Add-ons → Secrets این دو مورد را اضافه کنید:
 - `RENDER_CALLBACK_URL`: آدرس عمومی سرویس Render، بدون اسلش انتهایی
 - `WORKER_SHARED_SECRET`: دقیقاً همان مقدار Render
 
-Kernel جدید در اولین درخواست به‌صورت خودکار ساخته و اجرا می‌شود؛ Notebook قبلی `notebook115fe72e9b` را تغییر ندهید.
+فایل‌های این مخزن در اولین درخواست به‌صورت خودکار با Kaggle CLI روی همین Kernel آپلود و اجرا می‌شوند.
 
 ## Endpoints
 - `GET /health`
