@@ -16,6 +16,7 @@ const KAGGLE_DIR = process.env.KAGGLE_DIR || path.resolve(process.cwd(), "kaggle
 const KAGGLE_BIN = process.env.KAGGLE_BIN || "/opt/kaggle/bin/kaggle";
 const STALE_MS = Number(process.env.WORKER_STALE_AFTER_MS || 150000);
 const UPSTREAM_TIMEOUT_MS = Number(process.env.UPSTREAM_TIMEOUT_MS || 180000);
+const STARTUP_WAIT_MS = Number(process.env.STARTUP_WAIT_MS || 50 * 60 * 1000);
 const RUN_TIMEOUT = String(process.env.KAGGLE_RUN_TIMEOUT_SECONDS || 42000);
 
 type State = {
@@ -32,6 +33,26 @@ const worker: State = {
   url: null, status: "sleeping", startedAt: null,
   heartbeatAt: null, launchAt: null, lastError: null, child: null
 };
+
+const readyWaiters = new Set<() => void>();
+
+function wakeWaiters(): void {
+  for (const wake of readyWaiters) wake();
+  readyWaiters.clear();
+}
+
+function waitUntilReady(timeoutMs: number): Promise<boolean> {
+  if (ready()) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    const finish = () => {
+      clearTimeout(timer);
+      readyWaiters.delete(finish);
+      resolve(ready());
+    };
+    const timer = setTimeout(finish, timeoutMs);
+    readyWaiters.add(finish);
+  });
+}
 
 function constantTimeEqual(a: string, b: string): boolean {
   const x = Buffer.from(a);
@@ -89,6 +110,7 @@ function launch(): { started: boolean; reason: string } {
   if (!KAGGLE_TOKEN) {
     worker.status = "error";
     worker.lastError = "KAGGLE_API_TOKEN is missing";
+    wakeWaiters();
     return { started: false, reason: "missing_kaggle_token" };
   }
 
@@ -114,6 +136,7 @@ function launch(): { started: boolean; reason: string } {
     worker.status = "error";
     worker.lastError = error.message;
     worker.child = null;
+    wakeWaiters();
     console.error("[launcher] Kaggle CLI error:", error);
   });
   child.on("close", (code) => {
@@ -122,6 +145,7 @@ function launch(): { started: boolean; reason: string } {
     if (code !== 0 && worker.status !== "ready") {
       worker.status = "error";
       worker.lastError = `kaggle kernels push exited with code ${code}`;
+      wakeWaiters();
     }
   });
   return { started: true, reason: "kaggle_execution_submitted" };
@@ -162,6 +186,7 @@ app.post("/internal/worker/ready", workerAuth, (req, res) => {
   worker.status = "ready";
   worker.heartbeatAt = Date.now();
   worker.lastError = null;
+  wakeWaiters();
   console.log("[worker] ready:", url);
   res.json({ ok: true });
 });
@@ -176,23 +201,34 @@ app.post("/internal/worker/heartbeat", workerAuth, (req, res) => {
   worker.status = "ready";
   worker.heartbeatAt = Date.now();
   worker.lastError = null;
+  wakeWaiters();
   res.json({ ok: true, timestamp: worker.heartbeatAt });
 });
 
 async function proxy(req: Request, res: Response): Promise<void> {
   if (!ready()) {
-    const result = launch();
-    res.setHeader("Retry-After", "20");
-    res.status(503).json({
-      error: {
-        message: "UI-TARS is starting on Kaggle. Retry this request after the worker becomes ready.",
-        type: "server_error",
-        code: "MODEL_STARTING",
-        launch: result,
-        statusUrl: "/admin/status"
-      }
-    });
-    return;
+    const launchResult = launch();
+    if (worker.status === "error") {
+      res.status(503).json({
+        error: { message: "Could not start Kaggle worker.", code: "WORKER_LAUNCH_FAILED", detail: worker.lastError, launch: launchResult }
+      });
+      return;
+    }
+
+    console.log("[request] waiting for UI-TARS worker to become ready");
+    const becameReady = await waitUntilReady(STARTUP_WAIT_MS);
+    if (!becameReady) {
+      res.setHeader("Retry-After", "30");
+      res.status(503).json({
+        error: {
+          message: "Kaggle worker did not become ready before the startup wait expired.",
+          code: "MODEL_START_TIMEOUT",
+          workerStatus: worker.status,
+          detail: worker.lastError
+        }
+      });
+      return;
+    }
   }
 
   const controller = new AbortController();
