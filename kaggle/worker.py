@@ -4,16 +4,22 @@ from pathlib import Path
 import requests
 import torch
 from huggingface_hub import hf_hub_download
-from kaggle_secrets import UserSecretsClient
 
-# Secrets must be configured in Kaggle -> Add-ons -> Secrets.
-secrets = UserSecretsClient()
-RENDER_CALLBACK_URL = secrets.get_secret("RENDER_CALLBACK_URL").rstrip("/")
-WORKER_SHARED_SECRET = secrets.get_secret("WORKER_SHARED_SECRET")
-if not RENDER_CALLBACK_URL.startswith("https://") or not WORKER_SHARED_SECRET:
-    raise RuntimeError("Missing RENDER_CALLBACK_URL or WORKER_SHARED_SECRET Kaggle Secret")
+RENDER_CALLBACK_URL = "https://api-i81g.onrender.com"
+BOOTSTRAP_TOKEN = "__WORKER_BOOTSTRAP_TOKEN__"
+if not RENDER_CALLBACK_URL.startswith("https://") or "__WORKER_BOOTSTRAP_TOKEN__" in BOOTSTRAP_TOKEN:
+    raise RuntimeError("Worker bootstrap configuration is missing")
 
-HEADERS = {"Authorization": f"Bearer {WORKER_SHARED_SECRET}"}
+exchange = requests.post(
+    RENDER_CALLBACK_URL + "/internal/worker/exchange",
+    headers={"Authorization": f"Bearer {BOOTSTRAP_TOKEN}"},
+    timeout=25
+)
+exchange.raise_for_status()
+WORKER_SESSION_TOKEN = exchange.json().get("sessionToken")
+if not WORKER_SESSION_TOKEN:
+    raise RuntimeError("Render did not issue a worker session token")
+HEADERS = {"Authorization": f"Bearer {WORKER_SESSION_TOKEN}"}
 STARTED = time.time()
 MAX_RUNTIME = 11 * 3600 + 40 * 60
 WORK = Path("/kaggle/working")
