@@ -2,6 +2,8 @@ import express, { Request, Response, NextFunction } from "express";
 import { spawn, ChildProcess } from "node:child_process";
 import path from "node:path";
 import crypto from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
 
 const app = express();
 app.disable("x-powered-by");
@@ -9,7 +11,6 @@ app.use(express.json({ limit: "25mb" }));
 
 const PORT = Number(process.env.PORT || 10000);
 const API_KEY = process.env.API_KEY || "";
-const WORKER_SECRET = process.env.WORKER_SHARED_SECRET || "";
 const KAGGLE_TOKEN = process.env.KAGGLE_API_TOKEN || "";
 const KAGGLE_KERNEL_ID = process.env.KAGGLE_KERNEL_ID || "yjtjrjrb/ui-tars-auto-worker";
 const KAGGLE_DIR = process.env.KAGGLE_DIR || path.resolve(process.cwd(), "kaggle");
@@ -27,11 +28,12 @@ type State = {
   launchAt: number | null;
   lastError: string | null;
   child: ChildProcess | null;
+  launchDir: string | null;
 };
 
 const worker: State = {
   url: null, status: "sleeping", startedAt: null,
-  heartbeatAt: null, launchAt: null, lastError: null, child: null
+  heartbeatAt: null, launchAt: null, lastError: null, child: null, launchDir: null
 };
 
 const readyWaiters = new Set<() => void>();
@@ -76,7 +78,18 @@ function auth(expected: string, message: string) {
 }
 
 const apiAuth = auth(API_KEY, "Unauthorized");
-const workerAuth = auth(WORKER_SECRET, "Unauthorized worker callback");
+let bootstrapTokenHash: string | null = null;
+let bootstrapExpiresAt = 0;
+let workerSessionToken: string | null = null;
+
+function workerAuth(req: Request, res: Response, next: NextFunction): void {
+  const supplied = token(req);
+  if (!workerSessionToken || !constantTimeEqual(supplied, workerSessionToken)) {
+    res.status(401).json({ error: "Unauthorized worker callback" });
+    return;
+  }
+  next();
+}
 
 function cleanWorkerUrl(value: unknown): string | null {
   if (typeof value !== "string") return null;
@@ -114,14 +127,40 @@ function launch(): { started: boolean; reason: string } {
     return { started: false, reason: "missing_kaggle_token" };
   }
 
+  let launchDir: string | null = null;
+  try {
+    const bootstrapToken = crypto.randomBytes(32).toString("hex");
+    bootstrapTokenHash = crypto.createHash("sha256").update(bootstrapToken).digest("hex");
+    bootstrapExpiresAt = Date.now() + 30 * 60_000;
+    workerSessionToken = null;
+
+    launchDir = fs.mkdtempSync(path.join(os.tmpdir(), "ui-tars-kaggle-"));
+    fs.cpSync(KAGGLE_DIR, launchDir, { recursive: true });
+    const workerPath = path.join(launchDir, "worker.py");
+    const workerCode = fs.readFileSync(workerPath, "utf8");
+    if (!workerCode.includes("__WORKER_BOOTSTRAP_TOKEN__")) {
+      throw new Error("Worker bootstrap placeholder is missing");
+    }
+    fs.writeFileSync(workerPath, workerCode.replace("__WORKER_BOOTSTRAP_TOKEN__", bootstrapToken), "utf8");
+  } catch (error) {
+    if (launchDir) fs.rmSync(launchDir, { recursive: true, force: true });
+    bootstrapTokenHash = null;
+    bootstrapExpiresAt = 0;
+    worker.status = "error";
+    worker.lastError = error instanceof Error ? error.message : String(error);
+    wakeWaiters();
+    return { started: false, reason: "worker_bootstrap_failed" };
+  }
+
   worker.status = "starting";
   worker.url = null;
   worker.startedAt = Date.now();
   worker.launchAt = Date.now();
   worker.lastError = null;
+  worker.launchDir = launchDir;
 
   const child = spawn(KAGGLE_BIN, [
-    "kernels", "push", "-p", KAGGLE_DIR,
+    "kernels", "push", "-p", launchDir,
     "--timeout", RUN_TIMEOUT,
     "--accelerator", "NvidiaTeslaT4"
   ], {
@@ -136,12 +175,16 @@ function launch(): { started: boolean; reason: string } {
     worker.status = "error";
     worker.lastError = error.message;
     worker.child = null;
+    if (worker.launchDir) fs.rmSync(worker.launchDir, { recursive: true, force: true });
+    worker.launchDir = null;
     wakeWaiters();
     console.error("[launcher] Kaggle CLI error:", error);
   });
   child.on("close", (code) => {
     console.log("[launcher] Kaggle CLI exited:", code);
     worker.child = null;
+    if (worker.launchDir) fs.rmSync(worker.launchDir, { recursive: true, force: true });
+    worker.launchDir = null;
     if (code !== 0 && worker.status !== "ready") {
       worker.status = "error";
       worker.lastError = `kaggle kernels push exited with code ${code}`;
@@ -174,6 +217,20 @@ app.get("/admin/status", apiAuth, (_req, res) => {
 app.post("/admin/launch", apiAuth, (_req, res) => {
   const result = launch();
   res.status(result.started ? 202 : ready() ? 200 : 503).json({ ...result, workerStatus: worker.status });
+});
+
+app.post("/internal/worker/exchange", (req, res) => {
+  const supplied = token(req);
+  const suppliedHash = crypto.createHash("sha256").update(supplied).digest("hex");
+  if (!bootstrapTokenHash || Date.now() > bootstrapExpiresAt ||
+      !constantTimeEqual(suppliedHash, bootstrapTokenHash)) {
+    res.status(401).json({ error: "Invalid or expired bootstrap token" });
+    return;
+  }
+  bootstrapTokenHash = null;
+  bootstrapExpiresAt = 0;
+  workerSessionToken = crypto.randomBytes(32).toString("hex");
+  res.json({ sessionToken: workerSessionToken });
 });
 
 app.post("/internal/worker/ready", workerAuth, (req, res) => {
