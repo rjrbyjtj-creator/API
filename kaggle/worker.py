@@ -27,14 +27,12 @@ def callback(route, payload):
     response.raise_for_status()
     return response
 
-# Confirm the requested Kaggle GPU is actually available.
 if not torch.cuda.is_available():
     raise RuntimeError("CUDA unavailable. Enable GPU for this Kaggle Kernel.")
 print("CUDA:", torch.version.cuda, "GPU count:", torch.cuda.device_count(), flush=True)
 for i in range(torch.cuda.device_count()):
     print("GPU", i, torch.cuda.get_device_name(i), flush=True)
 
-# Apply the CUDA driver library path fix used by the tested Notebook.
 candidates = glob.glob("/usr/local/nvidia/lib64/libcuda.so.*")
 fix_dir = WORK / "cuda-fix"
 fix_dir.mkdir(exist_ok=True)
@@ -46,7 +44,6 @@ if candidates:
     os.environ["LIBRARY_PATH"] = f"{fix_dir}:/usr/local/nvidia/lib64:" + os.environ.get("LIBRARY_PATH", "")
     os.environ["LD_LIBRARY_PATH"] = f"{fix_dir}:/usr/local/nvidia/lib64:" + os.environ.get("LD_LIBRARY_PATH", "")
 
-# Build llama.cpp for the Kaggle T4 (compute capability 7.5).
 repo = WORK / "llama.cpp"
 if repo.exists():
     shutil.rmtree(repo)
@@ -59,7 +56,6 @@ server = repo / "build" / "bin" / "llama-server"
 if not server.exists():
     raise RuntimeError("llama-server binary missing after build")
 
-# These are the exact GGUF filenames tested in the uploaded Notebook.
 model = hf_hub_download("mradermacher/UI-TARS-1.5-7B-GGUF", filename="UI-TARS-1.5-7B.Q4_K_M.gguf")
 mmproj = hf_hub_download("mradermacher/UI-TARS-1.5-7B-GGUF", filename="UI-TARS-1.5-7B.mmproj-Q8_0.gguf")
 
@@ -85,7 +81,6 @@ else:
     raise TimeoutError("llama-server did not become healthy within 15 minutes")
 print("llama-server healthy", flush=True)
 
-# Open a Cloudflare Quick Tunnel to the local llama-server.
 cloudflared = WORK / "cloudflared"
 urllib.request.urlretrieve(
     "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64",
@@ -104,8 +99,8 @@ while time.time() < deadline:
     if tunnel_proc.poll() is not None:
         raise RuntimeError("Cloudflare tunnel stopped; inspect /kaggle/working/cloudflared.log")
     tunnel_log.flush()
-    text = Path(WORK / "cloudflared.log").read_text(errors="ignore")
-    match = re.search(r"https://[a-zA-Z0-9-]+\\.trycloudflare\\.com", text)
+    log_text = Path(WORK / "cloudflared.log").read_text(errors="ignore")
+    match = re.search(r"https://[a-zA-Z0-9-]+\.trycloudflare\.com", log_text)
     if match:
         worker_url = match.group(0)
         break
