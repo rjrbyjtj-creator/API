@@ -104,7 +104,7 @@ function launch(): { started: boolean; reason: string } {
   if (worker.child && worker.child.exitCode === null) {
     return { started: false, reason: "kaggle_cli_still_running" };
   }
-  if (worker.status === "starting" && worker.launchAt && Date.now() - worker.launchAt < 20 * 60_000) {
+  if (worker.status === "starting" && worker.launchAt && Date.now() - worker.launchAt < 55 * 60_000) {
     return { started: false, reason: "waiting_for_kaggle_worker_callback" };
   }
   if (!KAGGLE_TOKEN) {
