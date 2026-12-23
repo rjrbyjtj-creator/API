@@ -63,7 +63,7 @@ if not server.exists():
     raise RuntimeError("llama-server binary missing after build")
 
 model = hf_hub_download("mradermacher/UI-TARS-1.5-7B-GGUF", filename="UI-TARS-1.5-7B.Q4_K_M.gguf")
-mmproj = hf_hub_download("mradermacher/UI-TARS-1.5-7B-GGUF", filename="UI-TARS-1.5.mmproj-Q8_0.gguf")
+mmproj = hf_hub_download("mradermacher/UI-TARS-1.5-7B-GGUF", filename="UI-TARS-1.5-7B.mmproj-Q8_0.gguf")
 
 server_log = open(WORK / "llama-server.log", "w")
 server_proc = subprocess.Popen(
