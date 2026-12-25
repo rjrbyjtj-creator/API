@@ -1,0 +1,26 @@
+name: Desktop Engine CI
+
+on:
+  push:
+    paths:
+      - "desktop-engine/**"
+      - ".github/workflows/desktop-engine.yml"
+  pull_request:
+    paths:
+      - "desktop-engine/**"
+      - ".github/workflows/desktop-engine.yml"
+
+jobs:
+  local-agent:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: desktop-engine/local-agent
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm install --no-audit --no-fund
+      - run: npm test
+      - run: npm run build
