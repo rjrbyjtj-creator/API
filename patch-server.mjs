@@ -19,4 +19,10 @@ if (!source.includes("registerLiveRoutes(app, requireSession, executeTool);")) {
     "registerLiveRoutes(app, requireSession, executeTool);\n\n" + routeMarker,
   );
 }
+if (!source.includes("liveVoiceRoute: true")) {
+  source = source.replace(
+    'service: "opencomputer-backend",',
+    'service: "opencomputer-backend",\n  liveVoiceRoute: true,',
+  );
+}
 fs.writeFileSync(serverPath, source);

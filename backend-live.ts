@@ -12,7 +12,7 @@ const lastSessionByBearer = new Map<string, number>();
 const lastToolCallByBearer = new Map<string, number>();
 
 function bearer(req: Request): string {
-  return String(req.headers.authorization || "").replace(/^Bearer\\s+/i, "").trim();
+  return String(req.headers.authorization || "").replace(/^Bearer\s+/i, "").trim();
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -79,7 +79,7 @@ export function registerLiveRoutes(
       });
     } catch (error) {
       lastSessionByBearer.delete(sessionKey);
-      const message = error instanceof Error ? error.message : "Could not create a Gemini Live session.";
+      const message = error instanceof Error ? error.message : "Could not create a live session.";
       console.error("Live session creation failed:", message);
       return res.status(502).json({
         error: "Gemini Live session creation failed. Check that the Gemini API key has Live API access.",
