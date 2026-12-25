@@ -46,7 +46,7 @@ export function requestApproval(name: ToolName, args: Record<string, unknown>): 
       pending = undefined;
       pendingTimer = undefined;
       finish?.("");
-    }, 60_000);
+    }, 30_000);
   });
 }
 
