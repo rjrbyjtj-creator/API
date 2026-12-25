@@ -1,0 +1,12 @@
+node_modules/
+backend/node_modules/
+local-agent/node_modules/
+backend/dist/
+local-agent/dist/
+.env
+.env.*
+!.env.example
+*.log
+coverage/
+.DS_Store
+Thumbs.db
