@@ -1,0 +1,26 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { test } from "node:test";
+import { HelperProcess } from "../../src/computer/helper-process.js";
+
+const FAKE = `require("readline").createInterface({input:process.stdin}).on("line",l=>{
+ const r=JSON.parse(Buffer.from(l,"base64"));
+ if(r.op==="hang")return; if(r.op==="crash")process.exit(1);
+ const reply=r.op==="bad"?{id:r.id,ok:false,error:"boom"}:{id:r.id,ok:true,result:r.value};
+ console.log("noise");console.log("@@R "+Buffer.from(JSON.stringify(reply)).toString("base64"));});`;
+
+test("helper RPC: Persian round trip, errors, timeout, crash and recovery", async () => {
+  const helper = new HelperProcess(() => spawn(process.execPath, ["-e", FAKE]), 60_000);
+  assert.equal(await helper.call("echo", { value: "سلام دنیا" }), "سلام دنیا");
+  await assert.rejects(helper.call("bad", {}), /boom/);
+  await assert.rejects(helper.call("hang", {}, 100), { code: "TIMEOUT" });
+  assert.equal(helper.running, false);
+  await assert.rejects(helper.call("crash", {}), { code: "DRIVER" });
+  const abort = new AbortController();
+  const pending = helper.call("hang", {}, 5000, abort.signal);
+  abort.abort();
+  await assert.rejects(pending, { code: "CANCELLED" });
+  assert.equal(await helper.call("echo", { value: 2 }), 2);
+  helper.dispose();
+  assert.equal(helper.running, false);
+});

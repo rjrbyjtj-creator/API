@@ -1,0 +1,11 @@
+export { ReplicEngine, VERSION, type EngineDeps } from "./core/engine.js";
+export { ReplicError, type ErrorCode } from "./core/errors.js";
+export { loadConfig, type Config } from "./config/config.js";
+export { EventBus, type EngineEvent, type EventName, type EventPayloads } from "./events/event-bus.js";
+export type { Approver, ApprovalRequest, PermissionLevel } from "./permissions/permission-manager.js";
+export type { MediaHost, MediaHostHandlers } from "./live/media-host.js";
+export type { AIProvider, ChatMessage, LiveCredentials, LiveToolCall, LiveToolResult } from "./providers/types.js";
+export type { DesktopDriver, UiElement, WindowInfo, Point, Rect, Monitor } from "./computer/types.js";
+export { EngineFacade, REPLIC_PROTOCOL_VERSION, type EngineCommand, type EngineCommandEnvelope, type EngineCommandResponse, type UiEvent, type UiStatus } from "./integration/engine-facade.js";
+export { serveIpc, IPC_PROTOCOL } from "./integration/ipc-server.js";
+export { EngineClient, type LaunchOptions } from "./integration/ipc-client.js";
