@@ -54,7 +54,14 @@ test("greets with the version and serves only allowlisted, well-formed requests"
   assert.equal((await u.reply(null)).error.code, "INVALID_INPUT");
 
   await u.call("permissions.grantScreen", { minutes: 5 });
+  await u.call("permissions.grantMouse", { minutes: 5 });
   assert.equal((await u.call("status")).result.screenGranted, true);
+  assert.equal((await u.call("status")).result.mouseGranted, true);
+  await u.call("permissions.revokeScreen");
+  assert.equal((await u.call("status")).result.screenGranted, false);
+  assert.equal((await u.call("status")).result.mouseGranted, true);
+  await u.call("permissions.revokeMouse");
+  assert.equal((await u.call("status")).result.mouseGranted, false);
   await u.call("permissions.revoke");
   assert.equal((await u.call("status")).result.screenGranted, false);
 });
