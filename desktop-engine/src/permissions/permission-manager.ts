@@ -16,8 +16,11 @@ export class PermissionManager {
   grantScreen(ms: number): void { this.screenUntil = this.screenPolicy === "deny" ? 0 : this.expiry(ms); }
   /** Covers pointer movement and scrolling only. Sensitive actions can never be pre-approved. */
   grantStandard(ms: number): void { this.standardUntil = this.expiry(ms); }
-  revokeAll(): void { this.screenUntil = 0; this.standardUntil = 0; }
+  revokeScreen(): void { this.screenUntil = 0; }
+  revokeStandard(): void { this.standardUntil = 0; }
+  revokeAll(): void { this.revokeScreen(); this.revokeStandard(); }
   screenGranted(): boolean { return this.screenPolicy !== "deny" && this.now() < this.screenUntil; }
+  standardGranted(): boolean { return this.now() < this.standardUntil; }
 
   private expiry(ms: number): number {
     return Number.isFinite(ms) && ms > 0 ? this.now() + Math.min(ms, MAX_GRANT_MS) : 0;
