@@ -76,6 +76,8 @@ export class EngineFacade {
   silence(): void { this.engine.silenceOutput(); }
   grantScreen(minutes: number): void { this.engine.permissions.grantScreen(minutes * 60_000); }
   grantMouse(minutes: number): void { this.engine.permissions.grantStandard(minutes * 60_000); }
+  revokeScreen(): void { this.engine.permissions.revokeScreen(); }
+  revokeMouse(): void { this.engine.permissions.revokeStandard(); }
   revoke(): void { this.engine.permissions.revokeAll(); }
   monitors(): ReturnType<ReplicEngine["screen"]["monitors"]> { return this.engine.screen.monitors(); }
   selectMonitor(index: number | null): void { this.engine.screen.selectMonitor(index); }
