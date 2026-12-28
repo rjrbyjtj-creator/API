@@ -1,12 +1,12 @@
-# REPLIK Desktop Shell (private development build)
+# REPLIK Desktop (private engineering preview)
 
-This Electron shell loads the existing live Madar/REPLIK workspace and exposes only a narrow, allowlisted bridge to the local REPLIC engine. The engine is started as a child process over stdio IPC; it does not open a local TCP or named-pipe listener.
+This is the standalone Windows desktop UI for REPLIK. It does **not** load the Madar website. The Orbit button, chat, tool-permission tab, pairing UI, and engine status all communicate with the local engine through the parent-owned stdio IPC bridge.
 
 ## Build on Windows 10/11
 
 Requirements: Node.js 22.12+, npm, and Windows PowerShell.
 
-1. In `desktop-engine`, install and build the engine:
+1. Open PowerShell in `desktop-engine`:
 
    ```powershell
    npm ci
@@ -15,26 +15,37 @@ Requirements: Node.js 22.12+, npm, and Windows PowerShell.
    npm run build
    ```
 
-2. In `desktop-engine/desktop-shell`, install the shell dependencies and create the installer:
+2. Build the Windows installer:
 
    ```powershell
+   cd desktop-shell
    npm install
    npm run dist:win
    ```
 
-3. The installer is written to `desktop-engine/desktop-shell/release/`.
+3. Installer output:
 
-4. On first launch, the app creates a private config at:
+   `desktop-engine/desktop-shell/release/REPLIK-Desktop-0.2.0-Setup.exe`
 
-   `%APPDATA%/REPLIK Desktop/replic-engine/.env`
+## First launch
 
-   Open that file locally and set `AGENT_SHARED_TOKEN` to the private development token configured for the Render API service. Keep `REPLIC_AUTH_MODE=shared-token-dev`. Never put this token in the website, source control, or a chat message. Restart the app after editing the file.
+The app creates a private configuration file at:
 
-5. Open Orbit in the app, turn on the desktop engine, and complete pairing if the UI asks. Tool actions still use the engine's native local approval dialogs.
+`%APPDATA%/REPLIK Desktop/replic-engine/.env`
 
-## Important
+Open that file locally and set `AGENT_SHARED_TOKEN` to the private development token configured for the Render API service. Keep `REPLIC_AUTH_MODE=shared-token-dev`. Never put this token in the UI, website, source control, installer, or a chat message. Restart REPLIK after editing the file.
 
-- This package is a **private engineering-preview build**. The backend still uses the shared development token. Do not distribute this installer or embed the token in it.
-- The app loads `https://rjrbyjtj-creator.github.io/Madar-F/ai-preview/`; it requires an internet connection and a current GitHub Pages deployment.
-- Browser and desktop actions are controlled on the Windows machine running this app. A normal browser tab opened outside this Electron app does not have access to the local stdio bridge.
-- Screen capture is on demand. Sensitive actions still require local confirmation; the tool toggles in Settings can disable tools but cannot bypass approval.
+Open Orbit, turn on the engine, and complete the six-digit pairing step if requested. The Settings tab lists the 12 registered desktop tools. Their switches update the engine registry through IPC; disabled tools are rejected by the dispatcher. Sensitive mouse/keyboard/browser actions still require the engine's local approval dialog.
+
+## IPC and security
+
+- The UI uses Electron context isolation and a small preload API; renderer code has no Node integration.
+- The engine is spawned as a child process and controlled over stdin/stdout JSON-lines IPC. No TCP port or web bridge is opened.
+- The engine process receives a limited OS environment allowlist; its private token is read from the per-user `.env`.
+- The engine protects the parent desktop UI process from model-directed input.
+- Screen capture is on-demand. Sensitive actions continue to require local confirmation.
+- This is a private engineering-preview package using the current shared development-token adapter. Do not distribute it. Production distribution requires backend-issued, per-device revocable credentials.
+
+## Validation status
+
+Source wiring is in place, but the installer has not been built or run on the target Windows PC from this environment. The first real Windows launch, pairing, screen permissions, and browser-control acceptance test remain to be completed.
