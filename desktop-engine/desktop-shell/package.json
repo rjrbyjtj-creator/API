@@ -22,20 +22,27 @@
     "files": [
       "main.mjs",
       "preload.cjs",
+      "index.html",
+      "renderer.js",
+      "style.css",
       "package.json"
     ],
     "extraResources": [
       {
         "from": "engine",
         "to": "replic-engine",
-        "filter": ["**/*"]
+        "filter": [
+          "**/*"
+        ]
       }
     ],
     "win": {
       "target": [
         {
           "target": "nsis",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         }
       ],
       "artifactName": "REPLIK-Desktop-${version}-Setup.${ext}"
