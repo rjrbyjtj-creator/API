@@ -2,7 +2,8 @@ import { cpSync, mkdirSync, rmSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const shellRoot = dirname(fileURLToPath(import.meta.url));
+const scriptsRoot = dirname(fileURLToPath(import.meta.url));
+const shellRoot = resolve(scriptsRoot, "..");
 const engineRoot = resolve(shellRoot, "..");
 const destination = join(shellRoot, "engine");
 
