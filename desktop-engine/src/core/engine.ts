@@ -195,7 +195,7 @@ export class ReplicEngine {
   setMicrophoneMuted(muted: boolean): void { this.live.setMuted(muted); }
   silenceOutput(): void { this.live.silence(); }
 
-  status(): { backend: boolean; paired: boolean; live: string; microphone: boolean; pendingTools: number; screenGranted: boolean; rssMb: number } {
+  status(): { backend: boolean; paired: boolean; live: string; microphone: boolean; pendingTools: number; screenGranted: boolean; mouseGranted: boolean; rssMb: number } {
     return {
       backend: this.socket.connected,
       paired: this.session.token() !== null,
@@ -203,6 +203,7 @@ export class ReplicEngine {
       microphone: this.input.isActive && !this.input.muted,
       pendingTools: this.dispatcher.pending,
       screenGranted: this.permissions.screenGranted(),
+      mouseGranted: this.permissions.standardGranted(),
       rssMb: Math.round(process.memoryUsage().rss / 1048576),
     };
   }
