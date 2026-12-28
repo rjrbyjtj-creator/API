@@ -162,10 +162,10 @@ document.querySelectorAll(".tab").forEach(button => button.addEventListener("cli
   const chat = button.dataset.tab === "chat";
   $("chatPage").hidden = !chat;
   $("toolsPage").hidden = chat;
-  if (!chat) void api.tools().then(renderTools).catch(() => renderTools([]));
+  if (!chat) { if (engineOn) void api.tools().then(renderTools).catch(() => renderTools([])); else renderTools([]); }
 }));
 $("refreshTools").addEventListener("click", async () => {
-  try { renderTools(await api.tools()); } catch (error) { $("toolsNote").textContent = error?.message || "فهرست ابزارها دریافت نشد."; }
+  if (!engineOn) { renderTools([]); $("toolsNote").textContent = "برای دریافت وضعیت زنده ابزارها، ابتدا موتور را روشن کنید."; return; }\n  try { renderTools(await api.tools()); } catch (error) { $("toolsNote").textContent = error?.message || "فهرست ابزارها دریافت نشد."; }
 });
 $("chatInput").addEventListener("input", () => {
   $("sendButton").disabled = !engineOn || !paired || busy || !$("chatInput").value.trim();
