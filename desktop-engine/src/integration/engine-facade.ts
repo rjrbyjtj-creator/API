@@ -27,7 +27,9 @@ export type EngineCommand =
   | { type: "permissions.grant_screen"; minutes: number }
   | { type: "permissions.grant_standard"; minutes: number }
   | { type: "permissions.revoke_all" }
-  | { type: "tools.cancel" };
+  | { type: "tools.cancel" }
+  | { type: "tools.list" }
+  | { type: "tools.set_enabled"; name: string; enabled: boolean };
 
 export interface EngineCommandEnvelope { protocolVersion: number; requestId: string; command: EngineCommand }
 export type EngineCommandResponse =
@@ -68,6 +70,8 @@ export class EngineFacade {
   resetChat(): void { this.history = []; this.conversation++; }
   cancelChat(): boolean { return this.engine.cancelChat(); }
   cancelTools(): void { this.engine.cancelTools(); }
+  listTools() { return this.engine.listTools(); }
+  setToolEnabled(name: string, enabled: boolean): boolean { return this.engine.setToolEnabled(name, enabled); }
   captureScreen(region?: Region) { return this.engine.captureScreen(region); }
 
   startLive(): Promise<void> { return this.engine.startLive(); }
@@ -115,6 +119,11 @@ export class EngineFacade {
         case "permissions.grant_standard": this.engine.permissions.grantStandard(this.minutes(command.minutes)); break;
         case "permissions.revoke_all": this.engine.permissions.revokeAll(); break;
         case "tools.cancel": this.engine.cancelTools(); break;
+        case "tools.list": result = this.engine.listTools(); break;
+        case "tools.set_enabled":
+          if (typeof command.name !== "string" || command.name.length > 64 || typeof command.enabled !== "boolean") throw new ReplicError("INVALID_INPUT", "Tool settings are invalid");
+          result = this.engine.setToolEnabled(command.name, command.enabled);
+          break;
         default: throw new ReplicError("INVALID_INPUT", "Unknown engine command");
       }
       return { protocolVersion: REPLIC_PROTOCOL_VERSION, requestId, ok: true, result };
