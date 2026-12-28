@@ -32,7 +32,7 @@ Requests run concurrently, so `chat.cancel` and `panic` work while `chat.send` i
 
 | Method | Params | Result |
 |---|---|---|
-| `status` | | `{version, backend, paired, live, microphone, pendingTools, screenGranted, rssMb}` |
+| `status` | | `{version, backend, paired, live, microphone, pendingTools, screenGranted, mouseGranted, rssMb}` |
 | `pair` | `code` (six digits) | |
 | `pairing.request` | | code arrives as `PAIRING_REQUIRED` |
 | `chat.send` | `text` | `{reply}` |
@@ -41,7 +41,7 @@ Requests run concurrently, so `chat.cancel` and `panic` work while `chat.send` i
 | `live.start`, `live.stop`, `live.silence` | | |
 | `live.mute` | `muted` | |
 | `permissions.grantScreen`, `permissions.grantMouse` | `minutes` (≤ 30) | |
-| `permissions.revoke` | | |
+| `permissions.revokeScreen`, `permissions.revokeMouse`, `permissions.revoke` | | |
 | `monitors.list` | | array of monitors |
 | `monitors.select` | `index` (number or `null`) | |
 | `panic` | | |
