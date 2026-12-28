@@ -48,6 +48,7 @@ export class ReplicEngine {
   private readonly provider: AIProvider;
   private readonly driver: DesktopDriver;
   private readonly dispatcher: ToolDispatcher;
+  private readonly registry: ToolRegistry;
   private readonly socket: AgentSocket;
   private readonly logger: Logger;
   private readonly ownProcesses = new Set<number>();
@@ -73,9 +74,9 @@ export class ReplicEngine {
       this.live.state === "idle" ? { maxDim: 1600, quality: 75, maxBytes: 1_500_000 } : { maxDim: 1280, quality: 60, maxBytes: 180_000 });
     this.screen.selectMonitor(config.monitor);
     this.screen.controlLimit = config.uiElements ? 80 : 0;
-    const registry = new ToolRegistry();
+    this.registry = new ToolRegistry();
     this.dispatcher = new ToolDispatcher({
-      registry, driver: this.driver, screen: this.screen, permissions: this.permissions, events: this.events, logger: this.logger,
+      registry: this.registry, driver: this.driver, screen: this.screen, permissions: this.permissions, events: this.events, logger: this.logger,
       approvalTimeoutMs: config.approvalTimeoutMs, deadlineMs: config.toolDeadlineMs, ownProcesses: this.ownProcesses,
     });
     this.input = new AudioInputManager(this.events);
@@ -83,7 +84,7 @@ export class ReplicEngine {
     this.live = new LiveEngine({
       provider: this.provider, events: this.events, input: this.input, output: this.output, logger: this.logger,
       createHost: deps.createMediaHost ?? (() => new EdgeMediaHost(launchAppWindow(config.browserPath))),
-      isToolAllowed: (name) => registry.get(name) !== undefined,
+      isToolAllowed: (name) => this.registry.get(name) !== undefined,
       // A dialog must not outlive the call that asked for it. A running chat keeps its own operations.
       onEnded: () => { if (!this.chatting) this.dispatcher.cancelAll(); },
     });
@@ -133,6 +134,9 @@ export class ReplicEngine {
   }
 
   cancelTools(): void { this.dispatcher.cancelAll(); }
+
+  listTools() { return this.registry.list().map((tool) => ({ ...tool, enabled: this.registry.isEnabled(tool.name) })); }
+  setToolEnabled(name: string, enabled: boolean): boolean { return this.registry.setEnabled(name, enabled); }
 
   async backendStatus(): Promise<{ connected: boolean; ready: boolean }> {
     if (!this.session.token()) return { connected: false, ready: false };
