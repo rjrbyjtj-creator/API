@@ -74,11 +74,26 @@ export class HelperProcess {
     const child = this.launch();
     this.child = child;
     createInterface({ input: child.stdout }).on("line", (line) => this.receive(line));
-    child.stderr.resume();
+    const stderrLines: string[] = [];
+    createInterface({ input: child.stderr }).on("line", (line) => {
+      const clean = line.replace(/[\\r\\0]/g, "").trim().slice(0, 400);
+      if (!clean) return;
+      stderrLines.push(clean);
+      if (stderrLines.length > 8) stderrLines.shift();
+    });
     child.stdin.on("error", () => {});
-    const gone = (message: string) => (): void => { if (this.child === child) this.fail(new ReplicError("DRIVER", message)); };
-    child.on("error", gone("Desktop helper could not be started"));
-    child.on("exit", gone("Desktop helper exited unexpectedly"));
+    child.on("error", (error) => {
+      if (this.child === child) {
+        this.fail(new ReplicError("DRIVER", `Desktop helper could not be started: ${error.message}`));
+      }
+    });
+    child.on("exit", (code, signal) => {
+      if (this.child !== child) return;
+      const status = `exit code ${code === null ? "unknown" : code}${signal ? `, signal ${signal}` : ""}`;
+      const details = stderrLines.join(" | ");
+      const message = `Desktop helper exited unexpectedly (${status})${details ? `: ${details}` : ""}`;
+      this.fail(new ReplicError("DRIVER", message));
+    });
     return child;
   }
 
