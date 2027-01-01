@@ -10,8 +10,19 @@ export interface ActionContext {
   isOwn(window: WindowInfo): boolean;
 }
 export interface ActionResult { text: string; imageDataUrl?: string; mutated: boolean }
+export interface PointerTarget {
+  action: string;
+  x: number;
+  y: number;
+  x2: number;
+  y2: number;
+  hasEnd: boolean;
+}
+
 export interface PreparedAction {
   summary: string;
+  /** Physical desktop target for the native overlay; no text or window content is included. */
+  pointer?: PointerTarget;
   /** Runs after approval and before `run`: throws if what the user approved is no longer there. */
   confirmTarget?(): Promise<void>;
   run(): Promise<ActionResult>;
@@ -143,7 +154,7 @@ export function plan(name: string, args: Record<string, unknown>): Planner {
     }
     case "move_mouse": return async ({ driver, screen, signal }) => {
       const to = screen.toPixel(n("x"), n("y"));
-      return { summary: `حرکت ماوس به (${to.x}, ${to.y})`, run: async () => { await driver.move(to, signal); return sent("Pointer move"); } };
+      return { summary: `حرکت ماوس به (${to.x}, ${to.y})`, pointer: { action: name, x: to.x, y: to.y, x2: to.x, y2: to.y, hasEnd: false }, run: async () => { await driver.move(to, signal); return sent("Pointer move"); } };
     };
     case "left_click":
     case "right_click":
@@ -159,6 +170,7 @@ export function plan(name: string, args: Record<string, unknown>): Planner {
         if (button === "right" && isProtectedWindow(target.window)) throw new ReplicError("BLOCKED", "Right click in a terminal is restricted");
         return {
           summary: `${label} در (${pixel.x}, ${pixel.y})\n${describe(target)}`,
+          pointer: { action: name, x: pixel.x, y: pixel.y, x2: pixel.x, y2: pixel.y, hasEnd: false },
           confirmTarget: () => assertUnchanged(driver, pixel, target, context.isOwn),
           run: async () => { await driver.click(button, name === "double_click" ? 2 : 1, pixel, signal); return sent(name); },
         };
@@ -172,6 +184,7 @@ export function plan(name: string, args: Record<string, unknown>): Planner {
       const destination = await lookAt(context, to);
       return {
         summary: `کشیدن از (${from.x}, ${from.y}) به (${to.x}, ${to.y})\nمبدأ: ${describe(source)}\nمقصد: ${describe(destination)}`,
+        pointer: { action: name, x: from.x, y: from.y, x2: to.x, y2: to.y, hasEnd: true },
         confirmTarget: async () => { await assertUnchanged(driver, from, source, context.isOwn); await assertUnchanged(driver, to, destination, context.isOwn); },
         run: async () => { await driver.drag(from, to, signal); return sent("Drag"); },
       };
@@ -188,6 +201,7 @@ export function plan(name: string, args: Record<string, unknown>): Planner {
         const target = { window, control: null };
         return {
           summary: `اسکرول ${direction} به اندازه ${amount}\n${where(window)}`,
+          pointer: { action: name, x: pixel.x, y: pixel.y, x2: pixel.x, y2: pixel.y, hasEnd: false },
           confirmTarget: () => assertUnchanged(driver, pixel, target, context.isOwn),
           run: async () => { await driver.scroll(direction, amount, pixel, signal); return sent(`Scroll ${direction}`); },
         };
