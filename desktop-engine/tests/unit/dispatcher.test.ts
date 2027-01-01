@@ -40,6 +40,19 @@ test("screen access needs consent; follow-up screenshots need an explicit grant"
   assert.ok((await r.run("left_click", { x: 500, y: 500 })).imageDataUrl);
 });
 
+test("desktop pointer events carry physical coordinates and action phases", async () => {
+  const r = rig();
+  await r.run("view_screen");
+  r.permissions.grantStandard(60_000);
+  const result = await r.run("move_mouse", { x: 500, y: 500 });
+  assert.equal(result.ok, true);
+  const pointer = r.seen.filter((event) => event.type === "DESKTOP_POINTER");
+  assert.deepEqual(pointer.map((event) => event.payload.phase), ["preview", "running", "complete"]);
+  assert.equal(pointer[0]?.payload.x, 960);
+  assert.equal(pointer[0]?.payload.y, 540);
+  assert.equal(pointer[0]?.payload.action, "move_mouse");
+});
+
 test("sensitive actions always ask, even with grants; denial blocks", async () => {
   const r = rig({ answer: false });
   r.permissions.grantStandard(60_000);
