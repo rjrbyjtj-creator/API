@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { test } from "node:test";
 import { HelperProcess } from "../../src/computer/helper-process.js";
+import { createWindowsHelper } from "../../src/computer/windows-driver.js";
 
 const FAKE = `require("readline").createInterface({input:process.stdin}).on("line",l=>{
  const r=JSON.parse(Buffer.from(l,"base64"));
@@ -30,4 +31,18 @@ test("helper RPC: Persian round trip, errors, timeout, crash and recovery", asyn
   assert.equal(await helper.call("echo", { value: 2 }), 2);
   helper.dispose();
   assert.equal(helper.running, false);
+});
+
+
+test("Windows PowerShell helper starts and answers its bootstrap probe", {
+  skip: process.platform !== "win32",
+}, async () => {
+  const helper = createWindowsHelper(30_000);
+  try {
+    assert.equal(await helper.call("ping", {}, 15_000), "pong");
+    const monitors = await helper.call("monitors", {}, 15_000);
+    assert.ok(Array.isArray(monitors), "the helper must return monitor metadata");
+  } finally {
+    helper.dispose();
+  }
 });
