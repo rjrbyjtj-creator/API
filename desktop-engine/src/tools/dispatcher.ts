@@ -6,7 +6,7 @@ import type { EventBus } from "../events/event-bus.js";
 import type { Logger } from "../logging/logger.js";
 import type { PermissionManager } from "../permissions/permission-manager.js";
 import type { ScreenEngine } from "../screen/screen-engine.js";
-import { plan } from "./actions.js";
+import { plan, type PointerTarget } from "./actions.js";
 import type { ToolRegistry } from "./registry.js";
 import { validate } from "./schema.js";
 
@@ -67,6 +67,14 @@ export class ToolDispatcher {
       const key = `${tool.name} ${JSON.stringify(request.args, Object.keys(request.args).sort())}`;
 
       const outcome = await this.enqueue(async () => {
+        let pointer: PointerTarget | undefined;
+        const emitPointer = (phase: string): void => {
+          if (!pointer) return;
+          events.emit("DESKTOP_POINTER", {
+            phase, action: pointer.action, x: pointer.x, y: pointer.y,
+            x2: pointer.x2, y2: pointer.y2, hasEnd: pointer.hasEnd,
+          });
+        };
         const check = (): number => {
           if (signal.aborted) throw new ReplicError("CANCELLED", "Operation cancelled");
           const left = this.deps.deadlineMs - (Date.now() - started);
@@ -80,6 +88,8 @@ export class ToolDispatcher {
             throw new ReplicError("DENIED", "The user already refused this exact action; do not request it again");
           const isOwn = (window: WindowInfo): boolean => isOwnWindow(window, this.deps.ownProcesses);
           const action = await planner({ driver: this.deps.driver, screen: this.deps.screen, signal, isOwn });
+          pointer = action.pointer;
+          emitPointer("preview");
           const approval = { requestId: request.id, tool: tool.name, level: tool.level, screen: tool.screen, summary: action.summary };
           let asked = false;
           const decision = await this.deps.permissions.authorize(
@@ -94,10 +104,13 @@ export class ToolDispatcher {
           this.refusals.delete(key);
           await action.confirmTarget?.();
           check();
+          emitPointer("running");
           const result = await action.run();
+          emitPointer("complete");
           if (!result.mutated) return { ok: true, text: result.text, ...(result.imageDataUrl ? { imageDataUrl: result.imageDataUrl } : {}) };
           return await this.verified(result.text, signal);
         } catch (error) {
+          emitPointer("cancelled");
           if (error instanceof ReplicError && error.code === "USER_ABORT") { this.cancelAll(); this.deps.permissions.revokeAll(); }
           throw error;
         }
