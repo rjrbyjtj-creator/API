@@ -73,14 +73,18 @@ export class HelperProcess {
   private spawn(): ChildProcessWithoutNullStreams {
     const child = this.launch();
     this.child = child;
-    createInterface({ input: child.stdout }).on("line", (line) => this.receive(line));
-    const stderrLines: string[] = [];
-    createInterface({ input: child.stderr }).on("line", (line) => {
+    const diagnosticLines: string[] = [];
+    const addDiagnostic = (line: string): void => {
       const clean = line.replace(/[\\r\\0]/g, "").trim().slice(0, 400);
       if (!clean) return;
-      stderrLines.push(clean);
-      if (stderrLines.length > 8) stderrLines.shift();
+      diagnosticLines.push(clean);
+      if (diagnosticLines.length > 10) diagnosticLines.shift();
+    };
+    createInterface({ input: child.stdout }).on("line", (line) => {
+      if (line.startsWith("@@R ")) this.receive(line);
+      else addDiagnostic(line);
     });
+    createInterface({ input: child.stderr }).on("line", addDiagnostic);
     child.stdin.on("error", () => {});
     child.on("error", (error) => {
       if (this.child === child) {
@@ -90,7 +94,7 @@ export class HelperProcess {
     child.on("exit", (code, signal) => {
       if (this.child !== child) return;
       const status = `exit code ${code === null ? "unknown" : code}${signal ? `, signal ${signal}` : ""}`;
-      const details = stderrLines.join(" | ");
+      const details = diagnosticLines.join(" | ");
       const message = `Desktop helper exited unexpectedly (${status})${details ? `: ${details}` : ""}`;
       this.fail(new ReplicError("DRIVER", message));
     });
