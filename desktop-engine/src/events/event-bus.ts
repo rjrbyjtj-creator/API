@@ -15,6 +15,8 @@ export interface EventPayloads {
   AUDIO_OUTPUT_STOPPED: { interrupted: boolean };
   SCREEN_CAPTURE_REQUESTED: { monitor: number };
   SCREEN_CAPTURE_COMPLETED: { width: number; height: number; bytes: number };
+  /** Physical desktop coordinates for a native overlay cursor; never contains typed text or window titles. */
+  DESKTOP_POINTER: { phase: string; action: string; x: number; y: number; x2: number; y2: number; hasEnd: boolean };
   TOOL_REQUESTED: { requestId: string; tool: string };
   TOOL_APPROVAL_REQUIRED: { requestId: string; tool: string; level: string; summary: string };
   TOOL_EXECUTED: { requestId: string; tool: string; durationMs: number };
@@ -40,6 +42,7 @@ const SPEC: { [E in EventName]: { [F in keyof EventPayloads[E]]: Kind<EventPaylo
   AUDIO_OUTPUT_STOPPED: { interrupted: "boolean" },
   SCREEN_CAPTURE_REQUESTED: { monitor: "number" },
   SCREEN_CAPTURE_COMPLETED: { width: "number", height: "number", bytes: "number" },
+  DESKTOP_POINTER: { phase: "string", action: "string", x: "number", y: "number", x2: "number", y2: "number", hasEnd: "boolean" },
   TOOL_REQUESTED: { requestId: "string", tool: "string" },
   TOOL_APPROVAL_REQUIRED: { requestId: "string", tool: "string", level: "string", summary: "string" },
   TOOL_EXECUTED: { requestId: "string", tool: "string", durationMs: "number" },
