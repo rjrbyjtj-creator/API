@@ -2,6 +2,7 @@ import fs from "node:fs";
 
 const serverPath = "/workspace/backend/src/server.ts";
 let source = fs.readFileSync(serverPath, "utf8");
+source = source.replace('import { randomBytes, randomInt, randomUUID, timingSafeEqual } from "node:crypto";', 'import { randomBytes, randomInt, randomUUID } from "node:crypto";');
 
 if (!source.includes('from "./live.js"')) {
   const importMarker = 'import { DESKTOP_TOOLS } from "./tools.js";';
