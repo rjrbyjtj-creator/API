@@ -28,10 +28,13 @@ export function releaseAfter(op: string, params: Record<string, unknown>): { op:
 
 export function createWindowsHelper(idleMs: number): HelperProcess {
   // Absolute path prevents PATH hijacking; the helper gets an allowlisted environment.
-  const powershell = join(process.env.SystemRoot ?? "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+  const windowsRoot = process.env.SystemRoot?.trim() || process.env.WINDIR?.trim() || "C:\\Windows";
+  const powershell = join(windowsRoot, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
   const env = childEnv();
   return new HelperProcess(() => {
-    if (process.platform !== "win32" || !existsSync(powershell)) throw new ReplicError("DRIVER", "Desktop control requires Windows 10/11");
+    if (process.platform !== "win32") throw new ReplicError("DRIVER", "Desktop control requires Windows 10/11");
+    if (!existsSync(powershell)) throw new ReplicError("DRIVER", `Windows PowerShell was not found: ${powershell}`);
+    if (!existsSync(SCRIPT)) throw new ReplicError("DRIVER", `ORBIT Windows helper script was not found: ${SCRIPT}`);
     return spawn(powershell, ["-NoLogo", "-NoProfile", "-NonInteractive", "-Sta", "-ExecutionPolicy", "Bypass", "-File", SCRIPT], { env, windowsHide: true });
   }, idleMs, releaseAfter);
 }
