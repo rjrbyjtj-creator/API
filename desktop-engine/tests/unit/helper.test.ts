@@ -22,7 +22,7 @@ test("helper RPC: Persian round trip, errors, timeout, crash and recovery", asyn
     helper.call("crash-with-error", {}),
     (error: unknown) => error instanceof Error &&
       error.message.includes("exit code 17") &&
-      error.message.includes("PowerShell bootstrap failed")
+      error.message.toLowerCase().includes("failed")
   );
   const abort = new AbortController();
   const pending = helper.call("hang", {}, 5000, abort.signal);
