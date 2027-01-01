@@ -1,0 +1,42 @@
+name: REPLIK Desktop Shell
+
+on:
+  pull_request:
+    paths:
+      - "desktop-engine/**"
+      - ".github/workflows/replik-desktop-shell.yml"
+  push:
+    branches: [main]
+    paths:
+      - "desktop-engine/**"
+      - ".github/workflows/replik-desktop-shell.yml"
+  workflow_dispatch:
+
+jobs:
+  windows-installer:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop-engine/package-lock.json
+      - name: Install and validate engine
+        working-directory: desktop-engine
+        run: |
+          npm ci --no-audit --no-fund
+          npm run typecheck
+          npm test
+      - name: Install desktop shell dependencies
+        working-directory: desktop-engine/desktop-shell
+        run: npm install --no-audit --no-fund
+      - name: Build Windows installer
+        working-directory: desktop-engine/desktop-shell
+        run: npm run dist:win
+      - uses: actions/upload-artifact@v4
+        with:
+          name: REPLIK-Desktop-Windows-Installer
+          path: desktop-engine/desktop-shell/release/*.exe
+          if-no-files-found: error
+          retention-days: 7

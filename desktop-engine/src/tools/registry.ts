@@ -26,7 +26,14 @@ const DEFINITIONS: ToolDefinition[] = [
 
 export class ToolRegistry {
   private readonly tools = new Map(DEFINITIONS.map((d) => [d.name, d]));
-  get(name: string): ToolDefinition | undefined { return this.tools.get(name); }
+  private readonly enabled = new Set(DEFINITIONS.map((d) => d.name));
+  get(name: string): ToolDefinition | undefined { return this.enabled.has(name) ? this.tools.get(name) : undefined; }
   names(): string[] { return [...this.tools.keys()]; }
   list(): ToolDefinition[] { return [...this.tools.values()]; }
+  isEnabled(name: string): boolean { return this.enabled.has(name); }
+  setEnabled(name: string, enabled: boolean): boolean {
+    if (!this.tools.has(name)) throw new Error(`Unknown desktop tool: ${name}`);
+    if (enabled) this.enabled.add(name); else this.enabled.delete(name);
+    return this.enabled.has(name);
+  }
 }

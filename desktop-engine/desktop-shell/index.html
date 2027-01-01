@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>REPLIK Desktop</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark">R</span><div><strong>REPLIK</strong><small>Desktop Engine</small></div></div>
+    <div class="top-actions">
+      <span id="connectionBadge" class="badge off">موتور خاموش</span>
+      <button id="orbitButton" class="orbit-button" aria-expanded="false"><span class="orbit-dot"></span> Orbit <span class="chevron">⌄</span></button>
+    </div>
+    <section id="orbitPanel" class="orbit-panel" hidden>
+      <div class="panel-head"><div><strong>Orbit</strong><small>کنترل موتور دسکتاپ</small></div><span id="orbitState" class="badge off">خاموش</span></div>
+      <p id="orbitDescription">برای اتصال مدل به ابزارهای ویندوز، موتور را روشن کنید.</p>
+      <button id="engineToggle" class="primary wide">روشن‌کردن موتور</button>
+      <div id="pairingBox" class="pairing-box" hidden>
+        <label for="pairCode">کد اتصال شش‌رقمی</label>
+        <div class="pair-row"><input id="pairCode" inputmode="numeric" maxlength="6" placeholder="000000"><button id="pairButton">اتصال</button></div>
+      </div>
+      <small id="orbitMessage" class="muted" role="status">در انتظار فرمان</small>
+    </section>
+  </header>
+
+  <main>
+    <nav class="tabs" aria-label="بخش‌ها">
+      <button class="tab active" data-tab="chat">گفت‌وگو</button>
+      <button class="tab" data-tab="tools">مجوزهای موتور</button>
+    </nav>
+
+    <section id="chatPage" class="page">
+      <div class="intro"><div class="intro-icon">✦</div><h1>کنترل دسکتاپ با REPLIK</h1><p>بعد از روشن‌کردن موتور و اتصال امن، درخواستت را بنویس. ابزارهای ویندوز فقط طبق مجوزهای فعال و تأییدهای محلی اجرا می‌شوند.</p></div>
+      <div id="chatMessages" class="messages" aria-live="polite"></div>
+      <form id="chatForm" class="composer">
+        <textarea id="chatInput" rows="2" maxlength="12000" placeholder="مثلاً: یک تب جدید باز کن و در گوگل عبارت ... را جست‌وجو کن"></textarea>
+        <button id="sendButton" class="primary" type="submit" disabled>ارسال</button>
+      </form>
+      <p class="hint">برای انجام کارهای حساس مانند کلیک یا تایپ، تأیید محلی ویندوز لازم است.</p>
+    </section>
+
+    <section id="toolsPage" class="page" hidden>
+      <div class="section-heading"><div><h1>مجوزهای موتور</h1><p>ابزارهایی که مدل اجازه دارد از طریق موتور ویندوز درخواست کند.</p></div><button id="refreshTools" class="secondary">بروزرسانی</button></div>
+      <div id="toolList" class="tool-list"></div>
+      <p id="toolsNote" class="hint">برای تغییر مجوزها، ابتدا موتور را روشن کنید. تأییدهای امنیتی محلی همچنان برقرار هستند.</p>
+    </section>
+  </main>
+  <script src="./renderer.js"></script>
+</body>
+</html>

@@ -67,6 +67,7 @@ export class ToolDispatcher {
       const key = `${tool.name} ${JSON.stringify(request.args, Object.keys(request.args).sort())}`;
 
       const outcome = await this.enqueue(async () => {
+        if (!registry.get(request.name)) throw new ReplicError("UNKNOWN_TOOL", `Tool is disabled: ${request.name.slice(0, 40)}`);
         const check = (): number => {
           if (signal.aborted) throw new ReplicError("CANCELLED", "Operation cancelled");
           const left = this.deps.deadlineMs - (Date.now() - started);
